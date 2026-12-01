@@ -1,5 +1,7 @@
 # Automated Code Quality & Microservices Deployment Pipeline
 
+[![CI/CD & Automated Code Review](https://github.com/Palash-Modi/code-quality-pipeline/actions/workflows/ci-cd.yml/badge.svg?branch=main)](https://github.com/Palash-Modi/code-quality-pipeline/actions/workflows/ci-cd.yml)
+
 A backend evaluation-ingestion service built with **FastAPI**, **SQLAlchemy**, **Pydantic**, and **PostgreSQL** (`psycopg` connection pooling), paired with automated static analysis and security checks (`ruff`, `mypy`, `bandit`), database-backed integration tests (`pytest`), a multi-stage **Docker** runtime, and **GitHub Actions CI/CD** (including automated pull-request review comments and gated container publishing to `ghcr.io`).
 
 ## Tech Stack
@@ -22,14 +24,14 @@ A backend evaluation-ingestion service built with **FastAPI**, **SQLAlchemy**, *
 * **Testing (`tests/conftest.py`, `tests/test_api.py`, `pyproject.toml`):**
   * Uses `NullPool` and dependency overrides (`get_db`) in tests, creates/drops schema per test session, and truncates `code_evaluations` (`RESTART IDENTITY CASCADE`) between tests to prevent cross-test state pollution.
   * Covers health checks, creation/retrieval, filtering, `404` missing records, and `422` validation errors.
-* **Containerization & Linux Deployment (`Dockerfile`, `docker-compose.yml`, `scripts/deploy.sh`):**
+* **Containerization & Linux Deployment (`Dockerfile`, `docker-compose.yaml`, `scripts/deploy.sh`):**
   * Multi-stage `Dockerfile` installs dependencies into `/opt/venv` in a `builder` stage and copies only the virtual environment and `app/` into a `python:3.11-slim` `runtime` image running as non-root `appuser` with a `HEALTHCHECK`.
-  * `docker-compose.yml` runs `postgres:16-alpine` with a `pg_isready` healthcheck and persistent `pgdata` volume, and gates `api` startup on `db` reaching `service_healthy`.
+  * `docker-compose.yaml` runs `postgres:16-alpine` with a `pg_isready` healthcheck and persistent `pgdata` volume, and gates `api` startup on `db` reaching `service_healthy`.
   * `scripts/deploy.sh` runs `docker compose up -d --build` and polls `/health` with bounded retries, printing container status on success or `ps` + last 50 `api` logs on failure.
 * **CI/CD & Automated PR Review (`.github/workflows/ci-cd.yml`):**
   * On pull requests and pushes to `main`, spins up a PostgreSQL 16 service container and runs `ruff check .`, `mypy app`, `bandit -r app -ll`, and `pytest --cov=app --cov-report=term-missing --cov-fail-under=80`.
   * On pull requests, posts a Markdown table summarizing pass/fail status across all quality checks.
-  * On pushes to `main` (`build-and-push`, gated by `needs: quality-and-tests`), builds and pushes Docker images tagged with `:latest` and `:${{ github.sha }}` to `ghcr.io/<owner>/code-quality-pipeline`.
+  * On pushes to `main` (`build-and-push`, gated by `needs: quality-and-tests`), builds and pushes lowercase-tagged Docker images (`:latest` and `:<sha>`) to `ghcr.io/<owner>/code-quality-pipeline`.
 
 ## Project Structure
 
@@ -56,9 +58,9 @@ code-quality-pipeline/
 ├── tests/
 │   ├── conftest.py
 │   └── test_api.py
-├── .env
+├── .env.example
 ├── .gitignore
-├── docker-compose.yml
+├── docker-compose.yaml
 ├── Dockerfile
 ├── pyproject.toml
 ├── README.md

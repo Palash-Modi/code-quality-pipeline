@@ -9,3 +9,10 @@ __pycache__/
 coverage.xml
 .env
 *.log
+# Ensure .coverage is listed in .gitignore
+if (-not (Select-String -Path .gitignore -Pattern '^\.coverage$' -Quiet)) {
+    Add-Content -Path .gitignore -Value "`n.coverage"
+}
+
+# Remove .coverage from Git index (and delete from repo)
+git rm -f .coverage
